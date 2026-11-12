@@ -18,6 +18,7 @@ JP_RANK = "https://rks-n.pjsk.moe/api/public/v2"
 CN_RANK = "https://rks-n-cn.exmeaning.com/api/public/v2"
 PREDICTION_BASE = "https://rk.exmeaning.com/public/event"
 CN_MASTER = "https://sekai-master-cdn.haruki.seiunx.com/haruki-sekai-sc-master/master"
+JP_LIVE_MASTER = "https://metadata.exmeaning.com/jp/master"
 CN_ASSET = "https://storage.exmeaning.com/sekai-cn-assets"
 FEATURED_TIERS = (1, 10, 50, 100, 500, 1000, 5000, 10000, 20000, 30000)
 TIERS = {
@@ -355,12 +356,15 @@ class LiveService:
 
     async def card_records(self, current):
         ids = set(current["cards"])
+        if not ids:
+            return []
         catalog = getattr(self.owner, "catalog", None)
         if current["region"] == "jp" and catalog and ids <= catalog.cards.keys():
             records = [catalog.cards[cid] for cid in current["cards"]]
         else:
+            base = current.get("master_base") or self.master(current["region"])
             records, _, stale = await self.load(
-                f"{self.master(current['region'])}/cards.json",
+                f"{base}/cards.json",
                 21600,
                 86400,
                 lambda data: data,
@@ -412,7 +416,7 @@ class LiveService:
             else self.owner.config.get("cn_master_base", CN_MASTER).rstrip("/")
         )
 
-    async def table(self, region, name, required=False):
+    async def table(self, region, name, required=False, *, master_base=None):
         def clean(data):
             if (
                 not isinstance(data, list)
@@ -428,7 +432,7 @@ class LiveService:
 
         try:
             return await self.load(
-                f"{self.master(region)}/{name}.json",
+                f"{master_base or self.master(region)}/{name}.json",
                 300 if required else 21600,
                 86400,
                 clean,
@@ -439,32 +443,50 @@ class LiveService:
             return [], 0, True
 
     async def current(self, region):
-        events, fetched, stale = await self.table(region, "events", True)
-        now = int(time.time() * 1000)
-        event = active_event(events, now)
-        if not event:
-            if stale:
-                raise DataUnavailable(
-                    "活动时间表更新失败，无法确认当前活动，请稍后重试。"
+        bases = [self.master(region)]
+        if region == "jp" and JP_LIVE_MASTER not in bases:
+            bases.append(JP_LIVE_MASTER)
+        schedules = []
+        for base in bases:
+            try:
+                events, fetched, stale = await self.table(
+                    region, "events", True, master_base=base
                 )
-            future = sorted(
-                (e for e in events if e.get("startAt", 0) > now),
-                key=lambda e: e["startAt"],
-            )
-            return {
-                "region": region,
-                "event": None,
-                "next": future[0] if future else None,
-                "fetched_at": fetched,
-                "stale": False,
-            }
-        return {"region": region, "event": event, "fetched_at": fetched, "stale": stale}
+            except DataUnavailable:
+                continue
+            now = int(time.time() * 1000)
+            event = active_event(events, now)
+            if event:
+                return {
+                    "region": region,
+                    "event": event,
+                    "master_base": base,
+                    "fetched_at": fetched,
+                    "stale": stale,
+                }
+            if not stale:
+                schedules.append((events, fetched))
+
+        if len(schedules) < len(bases):
+            raise DataUnavailable("活动时间表更新失败，无法确认当前活动，请稍后重试。")
+        following = min(
+            (e for events, _ in schedules for e in events if e.get("startAt", 0) > now),
+            key=lambda e: e["startAt"],
+            default=None,
+        )
+        return {
+            "region": region,
+            "event": None,
+            "next": following,
+            "fetched_at": max(fetched for _, fetched in schedules),
+            "stale": False,
+        }
 
     async def enrich(self, current):
         region, event = current["region"], current["event"]
         results = await asyncio.gather(
             *(
-                self.table(region, name)
+                self.table(region, name, master_base=current.get("master_base"))
                 for name in ("eventDeckBonuses", "gameCharacterUnits", "eventCards")
             )
         )

@@ -43,7 +43,7 @@ class PjskPlugin(Star):
         await self.help_image("all")
         await self.help_image("card", True)
         await self.help_image("event", True)
-        logger.info("pjsk查询工具 1.6.2 已加载，主数据在后台准备")
+        logger.info("pjsk查询工具 1.6.3 已加载，主数据在后台准备")
 
     def status(self):
         stamp = datetime.fromtimestamp(

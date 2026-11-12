@@ -242,6 +242,48 @@ class LiveCacheTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.hits, 2)
         self.assertEqual(other[0]["value"], "/cn/latest")
 
+    async def test_jp_current_falls_back_when_primary_has_only_ended_events(self):
+        now = int(time.time() * 1000)
+        ended = event(now) | {
+            "id": 224,
+            "startAt": now - 7200000,
+            "aggregateAt": now - 3600000,
+        }
+        ongoing = event(now) | {"id": 225}
+        tables = {
+            "events.json": [ended, ongoing],
+            "eventDeckBonuses.json": [
+                {"eventId": 225, "cardAttr": "cute", "bonusRate": 50}
+            ],
+            "gameCharacterUnits.json": [{"id": 1, "gameCharacterId": 1}],
+            "eventCards.json": [{"eventId": 225, "cardId": 7}],
+            "cards.json": [{"id": 7, "assetbundleName": "card7", "attr": "cute"}],
+        }
+
+        async def handler(request):
+            name = request.url.path.rsplit("/", 1)[-1]
+            if request.url.host == "primary.example":
+                self.assertEqual(name, "events.json")
+                return httpx.Response(200, json=[ended])
+            self.assertEqual(request.url.host, "metadata.exmeaning.com")
+            return httpx.Response(200, json=tables[name])
+
+        async def images(urls, budget):
+            return [None for _ in urls]
+
+        await self.client.aclose()
+        self.client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        self.owner.client = self.client
+        self.owner.master_base = "https://primary.example"
+        self.owner.asset_base = "https://assets.example"
+        self.owner.images = images
+
+        current = await self.live.current("jp")
+        self.assertEqual(current["event"]["id"], 225)
+        await self.live.enrich(current)
+        self.assertEqual(current["attrs"], ["cute"])
+        self.assertEqual([card["id"] for card in current["card_details"]], [7])
+
     async def test_disk_cache_and_expired_fallback(self):
         url = "https://example.com/jp/latest"
         await self.live.load(url, 60, 900, lambda d: d)

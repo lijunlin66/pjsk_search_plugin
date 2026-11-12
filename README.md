@@ -2,7 +2,7 @@
 
 <img src="logo.png" width="128" height="128" alt="pjsk查询工具图标">
 
-适用于 AstrBot 4.29.1–4.x 的世界计划日服卡面与活动图鉴插件，支持两服当前活动、榜线、时速及结算预测。插件标识为 `astrbot_plugin_pjsk`，展示名为 **pjsk查询工具**。作者为 lijunlin66，版本为 1.6.2。
+适用于 AstrBot 4.29.1–4.x 的世界计划日服卡面与活动图鉴插件，支持两服当前活动、榜线、时速及结算预测。插件标识为 `astrbot_plugin_pjsk`，展示名为 **pjsk查询工具**。作者为 lijunlin66，版本为 1.6.3。
 
 ## 数据来源
 
@@ -21,7 +21,7 @@
 https://github.com/lijunlin66/pjsk_search_plugin
 ```
 
-也可上传 `astrbot_plugin_pjsk-1.6.2.zip`，然后启用。也可将此目录放入 `AstrBot/data/plugins/astrbot_plugin_pjsk` 后重载。依赖由 `requirements.txt` 声明：HTTPX、Pillow、pjsekai-scores-rs。Python 需 3.10 或以上，以所用 AstrBot 版本的 Python 要求为准。
+也可上传 `astrbot_plugin_pjsk-1.6.3.zip`，然后启用。也可将此目录放入 `AstrBot/data/plugins/astrbot_plugin_pjsk` 后重载。依赖由 `requirements.txt` 声明：HTTPX、Pillow、pjsekai-scores-rs。Python 需 3.10 或以上，以所用 AstrBot 版本的 Python 要求为准。
 
 默认无需密钥、游戏账号、浏览器或额外渲染服务。附带 Noto CJK 中日文字体及 OFL 许可证，Linux 容器也可直接绘图。需能访问 `sekai-world.github.io` 与 `storage.sekai.best`。当前声明和验证目标为 OneBot v11（`aiocqhttp`）；其他平台未做实际适配器验证。
 
@@ -142,6 +142,8 @@ astrbot_plugin_pjsk/
 时间统一显示 UTC+8；“榜线更新时间”是上游采样时刻，“查询时间”是生成结果时刻。榜线按需请求，缓存 60 秒，上游也可能延迟；数据超过 5 分钟会显示延迟提示，超过 15 分钟或时间异常时不再展示积分。允许上游最多 5 分钟的时钟偏差，明显超前时单独标注并保留原始采样时间；日服默认线路失败时尝试已核实的另一条 Moesekai v2 线路。请求失败时只可复用仍在时效内的同一活动缓存并明确标注，不把过期数据当作实时结果。
 
 活动时间表缓存 5 分钟，其他小型关联表缓存 6 小时；按源地址分开持久化，重启可复用。时间表请求失败时可复用不超过 24 小时的缓存并标注；如果无法确认正在进行的活动则报错，不把下一期或刚结束的活动当作当前活动。横幅复用原有图片缓存，缺图保留文字。
+
+日服实时查询在主数据线路找不到进行中活动时检查 Moesekai 活动表。当前活动的加成和卡片资料取自确认本期的线路。若活动表更新失败且无法确认状态，指令会提示稍后重试。
 
 ## 展示内容
 
