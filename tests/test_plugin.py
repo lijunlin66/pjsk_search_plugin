@@ -381,6 +381,72 @@ class EntryTests(unittest.IsolatedAsyncioTestCase):
     async def test_normal_lookup_command(self):
         self.assertIn("共 2 张", (await self.run_event("查卡 mnr"))[1])
 
+    async def run_original(self, query, images=(b"original-before", b"original-after")):
+        self.plugin.service.image_url = lambda card, after=False: Service.image_url(
+            self.plugin.service, card, after=after
+        )
+        self.plugin.service.images = AsyncMock(return_value=list(images))
+        event = types.SimpleNamespace(
+            get_message_str=lambda: query,
+            plain_result=lambda text: text,
+            chain_result=lambda chain: chain,
+            send=AsyncMock(),
+        )
+        replies = [r async for r in self.plugin.card_original(event)]
+        return event, replies
+
+    async def test_original_pair_is_one_message_with_unchanged_bytes(self):
+        event, replies = await self.run_original("/card 100")
+        self.assertEqual(replies, [])
+        event.send.assert_awaited_once_with([b"original-before", b"original-after"])
+        urls = self.plugin.service.images.await_args.args[0]
+        self.assertTrue(urls[0].endswith("/card_normal.webp"))
+        self.assertTrue(urls[1].endswith("/card_after_training.webp"))
+        self.assertFalse(self.plugin.busy)
+
+    async def test_original_single_forms_do_not_duplicate_or_invent_images(self):
+        catalog = await self.plugin.service.ensure()
+        card = catalog.cards[100]
+        for fields, suffix in (
+            ({"cardRarityType": "rarity_2"}, "/card_normal.webp"),
+            ({"cardRarityType": "rarity_birthday"}, "/card_normal.webp"),
+            (
+                {"cardRarityType": "rarity_4", "initialSpecialTrainingStatus": "done"},
+                "/card_after_training.webp",
+            ),
+        ):
+            with self.subTest(fields=fields):
+                card.update(fields)
+                event, replies = await self.run_original("/card 100", (b"single",))
+                self.assertEqual(replies, [])
+                event.send.assert_awaited_once_with([b"single"])
+                urls = self.plugin.service.images.await_args.args[0]
+                self.assertEqual(len(urls), 1)
+                self.assertTrue(urls[0].endswith(suffix))
+
+    async def test_original_invalid_ids_do_not_download(self):
+        for text in ("/card", "/card mnr", "/card -1", "/card 0", "/card 100 101"):
+            event, replies = await self.run_original(text)
+            self.assertIn("用法", replies[0])
+            self.plugin.service.images.assert_not_awaited()
+            event.send.assert_not_awaited()
+
+    async def test_original_unknown_and_future_cards_are_not_sent(self):
+        catalog = await self.plugin.service.ensure()
+        catalog.cards[100]["releaseAt"] = 10**15
+        for query in ("/card 99999", "/card 100"):
+            event, replies = await self.run_original(query)
+            self.assertIn("未找到", replies[0])
+            self.plugin.service.images.assert_not_awaited()
+            event.send.assert_not_awaited()
+            self.assertFalse(self.plugin.busy)
+
+    async def test_original_partial_download_does_not_send_half_pair(self):
+        event, replies = await self.run_original("/card 100", (b"before", None))
+        self.assertIn("未能完整下载", replies[0])
+        event.send.assert_not_awaited()
+        self.assertFalse(self.plugin.busy)
+
     async def test_live_prefix_handlers_select_correct_server_and_mode(self):
         seen = []
 

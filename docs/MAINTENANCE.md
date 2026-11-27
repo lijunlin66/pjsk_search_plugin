@@ -21,6 +21,8 @@
 
 ## 开发检查
 
+`/card ID` 的处理器为 `main.py` 中的 `card_original`，复用 `Catalog.search` 的日服已实装过滤和 `Service.image_url/images` 的形态判定、并发下载及缓存。发送使用单个消息链，按花前、花后排列。原始字节不经过 `deliver_images` 的压缩或绘图；仅有一种形态时只发送一张，任一原图下载失败时整体提示重试。排障时检查日志中的“卡面原图查询失败”。
+
 Python 需满足 AstrBot 自身要求。开发环境安装 `requirements.txt` 与 `ruff` 后，在插件目录运行：
 
 ```text

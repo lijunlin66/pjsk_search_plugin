@@ -43,7 +43,7 @@ class PjskPlugin(Star):
         await self.help_image("all")
         await self.help_image("card", True)
         await self.help_image("event", True)
-        logger.info("pjsk查询工具 1.6.3 已加载，主数据在后台准备")
+        logger.info("pjsk查询工具 1.6.4 已加载，主数据在后台准备")
 
     def status(self):
         stamp = datetime.fromtimestamp(
@@ -146,6 +146,51 @@ class PjskPlugin(Star):
             logger.exception(f"PJSK 查询失败：{type(exc).__name__}")
             yield event.plain_result(
                 "查卡图片生成或发送失败，请稍后重试；管理员可在 AstrBot 日志中查看原因。"
+            )
+        finally:
+            self.busy = False
+
+    @filter.command("card")
+    async def card_original(self, event: AstrMessageEvent):
+        """按日服卡片 ID，一条消息发送花前、花后原图。"""
+        parts = event.get_message_str().strip().split(maxsplit=1)
+        query = parts[1].strip() if len(parts) > 1 else ""
+        if not re.fullmatch(r"[0-9]{1,10}", query) or int(query) == 0:
+            yield event.plain_result("用法：/card 卡片ID，例如 /card 1395。")
+            return
+        if self.busy:
+            yield event.plain_result("正在处理另一条图片查询，请稍后重试。")
+            return
+        self.busy = True
+        try:
+            async with self.query_lock:
+                catalog = await self.service.ensure()
+                cards = await asyncio.to_thread(catalog.search, query)
+                if not cards:
+                    yield event.plain_result(
+                        f"未找到已实装的日服卡片 ID {int(query)}，请核对编号。"
+                    )
+                    return
+                card = cards[0]
+                urls = [self.service.image_url(card)]
+                if trained(card):
+                    urls.append(self.service.image_url(card, after=True))
+                images = await self.service.images(urls)
+                if not all(images):
+                    yield event.plain_result("卡面原图未能完整下载，请稍后重试。")
+                    return
+                await asyncio.to_thread(self.service.prune)
+                # Keep the source bytes intact; gallery upload compression must not
+                # turn this command's original images into resized previews.
+                await event.send(
+                    event.chain_result([Image.fromBytes(data) for data in images])
+                )
+        except DataUnavailable as exc:
+            yield event.plain_result(str(exc))
+        except Exception as exc:  # noqa: BLE001 - isolate message boundary failures
+            logger.exception(f"PJSK 卡面原图查询失败：{type(exc).__name__}")
+            yield event.plain_result(
+                "卡面原图获取或发送失败，请稍后重试；管理员可查看 AstrBot 日志。"
             )
         finally:
             self.busy = False

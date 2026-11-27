@@ -4,7 +4,7 @@ from PIL import ImageDraw
 
 from .render import GRAY, INK
 
-GUIDE_REVISION = "1.6.2-prediction"
+GUIDE_REVISION = "1.6.4-original-card"
 ACCENT = "#078e86"
 
 # Commands and descriptions occupy fixed columns; long values wrap within a cell.
@@ -41,11 +41,13 @@ SECTIONS = [
             ("/查卡 Hanasato Minori", "支持中日英文姓名，英文姓名顺序均可。"),
             ("/查卡 MMJ", "按团队检索，也支持 MORE MORE JUMP! 全名。"),
             ("/查卡 1395", "按卡片 ID 查看花前花后、技能、属性与培养资料。"),
+            ("/card 1395", "花前、花后原图按顺序放在同一条消息里发送。"),
             ("/查卡 卡名片段", "按日文原始卡名中的文字搜索。"),
         ],
         [
             "多卡结果全部合成一张长图；输入图中卡片 ID 可查看单卡详情。",
             "角色或团队整体输入；查卡不使用活动的多条件组合语法。",
+            "原图使用日服卡片 ID；无花后或仅有花后的卡片只发送现有的一张。",
             "兼容 /pjsk、/pjsk查询、/pjsk查卡、/查卡牌；只显示已实装卡片。",
         ],
     ),

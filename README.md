@@ -2,7 +2,7 @@
 
 <img src="logo.png" width="128" height="128" alt="pjsk查询工具图标">
 
-适用于 AstrBot 4.29.1–4.x 的世界计划日服卡面与活动图鉴插件，支持两服当前活动、榜线、时速及结算预测。插件标识为 `astrbot_plugin_pjsk`，展示名为 **pjsk查询工具**。作者为 lijunlin66，版本为 1.6.3。
+适用于 AstrBot 4.29.1–4.x 的世界计划日服卡面与活动图鉴插件，支持两服当前活动、榜线、时速及结算预测。插件标识为 `astrbot_plugin_pjsk`，展示名为 **pjsk查询工具**。作者为 lijunlin66，版本为 1.6.4。
 
 ## 数据来源
 
@@ -21,7 +21,7 @@
 https://github.com/lijunlin66/pjsk_search_plugin
 ```
 
-也可上传 `astrbot_plugin_pjsk-1.6.3.zip`，然后启用。也可将此目录放入 `AstrBot/data/plugins/astrbot_plugin_pjsk` 后重载。依赖由 `requirements.txt` 声明：HTTPX、Pillow、pjsekai-scores-rs。Python 需 3.10 或以上，以所用 AstrBot 版本的 Python 要求为准。
+也可上传 `astrbot_plugin_pjsk-1.6.4.zip`，然后启用。也可将此目录放入 `AstrBot/data/plugins/astrbot_plugin_pjsk` 后重载。依赖由 `requirements.txt` 声明：HTTPX、Pillow、pjsekai-scores-rs。Python 需 3.10 或以上，以所用 AstrBot 版本的 Python 要求为准。
 
 默认无需密钥、游戏账号、浏览器或额外渲染服务。附带 Noto CJK 中日文字体及 OFL 许可证，Linux 容器也可直接绘图。需能访问 `sekai-world.github.io` 与 `storage.sekai.best`。当前声明和验证目标为 OneBot v11（`aiocqhttp`）；其他平台未做实际适配器验证。
 
@@ -61,6 +61,7 @@ astrbot_plugin_pjsk/
 | 指令 | 作用 |
 | --- | --- |
 | `/查卡` | 帮助 |
+| `/card 1395` | 按日服卡片 ID 发送原图，花前、花后依次放在同一条消息中；只有一种形态时发送一张 |
 | `/pjsk查询帮助` | 一张图片查看查卡、活动筛选、当前活动与榜线的全部用法 |
 | `/查卡 花里实乃里` | 中文全名搜索 |
 | `/查卡 实乃里`、`/查卡 mnr` | 名字、缩写搜索 |
