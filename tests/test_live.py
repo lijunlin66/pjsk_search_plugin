@@ -16,7 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from astrbot_plugin_pjsk.rendering.live_ui import live_image
 from astrbot_plugin_pjsk.rendering.render import Renderer
 from astrbot_plugin_pjsk.services.live import (
+    CN_RANK,
     FEATURED_TIERS,
+    JP_RANK,
+    LEGACY_CN_RANK,
     LiveService,
     active_event,
     normalize_ranking,
@@ -317,6 +320,82 @@ class LiveCacheTests(unittest.IsolatedAsyncioTestCase):
         result = await self.live.ranking({"region": "jp", "event": event(now)})
         self.assertEqual(result["ranking"]["event_id"], 10)
         self.assertEqual(result["ranking_source"], "rks-n.exmeaning.com")
+
+    async def test_cn_default_and_persisted_legacy_address_use_shared_line(self):
+        now = int(time.time() * 1000)
+        seen = []
+
+        async def handler(request):
+            seen.append(str(request.url))
+            return httpx.Response(200, json=ranking(now))
+
+        await self.client.aclose()
+        self.client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        self.owner.client = self.client
+        for configured in (None, LEGACY_CN_RANK, LEGACY_CN_RANK + "/"):
+            with self.subTest(configured=configured):
+                self.owner.config = (
+                    {} if configured is None else {"ranking_cn_base": configured}
+                )
+                seen.clear()
+                self.live.memory.clear()
+                result = await self.live.ranking({"region": "cn", "event": event(now)})
+                self.assertEqual(result["ranking"]["event_id"], 10)
+                self.assertEqual(result["ranking_source"], "rks-n.exmeaning.com")
+                # Clear the disk cache so every configuration exercises routing.
+                for path in self.live.root.glob("*.json"):
+                    path.unlink()
+                self.assertEqual(seen, [f"{CN_RANK}/cn/latest"])
+
+    async def test_cn_default_falls_back_on_transport_and_validation_errors(self):
+        now = int(time.time() * 1000)
+        seen = []
+        failure = "http"
+
+        async def handler(request):
+            seen.append(str(request.url))
+            data = ranking(now)
+            if request.url.host == "rks-n.exmeaning.com":
+                if failure == "http":
+                    return httpx.Response(522)
+                if failure == "timeout":
+                    raise httpx.ReadTimeout("timed out", request=request)
+                data |= {
+                    "region": {"region": "jp"},
+                    "event": {"event_id": 99},
+                    "stale": {"updated_at": now - 900001},
+                }[failure]
+            return httpx.Response(200, json=data)
+
+        await self.client.aclose()
+        self.client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        self.owner.client = self.client
+        for failure in ("http", "timeout", "region", "event", "stale"):
+            with self.subTest(failure=failure):
+                seen.clear()
+                self.live = LiveService(self.owner)
+                result = await self.live.ranking({"region": "cn", "event": event(now)})
+                self.assertEqual(result["ranking_source"], "rks-n.pjsk.moe")
+                self.assertEqual(result["ranking"]["region"], "cn")
+                self.assertEqual(seen, [f"{CN_RANK}/cn/latest", f"{JP_RANK}/cn/latest"])
+                for path in self.live.root.glob("*.json"):
+                    path.unlink()
+
+    async def test_cn_custom_address_does_not_fall_back_to_public_lines(self):
+        seen = []
+
+        async def handler(request):
+            seen.append(str(request.url))
+            return httpx.Response(503)
+
+        await self.client.aclose()
+        self.client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        self.owner.client = self.client
+        self.owner.config = {"ranking_cn_base": "https://custom.example/v2/"}
+        now = int(time.time() * 1000)
+        with self.assertRaises(DataUnavailable):
+            await self.live.ranking({"region": "cn", "event": event(now)})
+        self.assertEqual(seen, ["https://custom.example/v2/cn/latest"])
 
     async def test_streamed_card_metadata_handles_split_unicode_and_drops_growth(self):
         payload = json.dumps(

@@ -70,8 +70,8 @@
   "ranking_cn_base": {
     "description": "国服榜线地址",
     "type": "string",
-    "default": "https://rks-n-cn.exmeaning.com/api/public/v2",
-    "hint": "Moesekai 公开榜线 API 根地址，需兼容 /cn/latest 响应结构，必须为 HTTPS；不保存玩家昵称或账号资料。"
+    "default": "https://rks-n.exmeaning.com/api/public/v2",
+    "hint": "Moesekai 公开榜线 API 根地址，需兼容 /cn/latest 响应结构，必须为 HTTPS；默认线路失败时自动尝试备用线路，旧国服默认地址自动迁移。不保存玩家昵称或账号资料。"
   },
   "song_suggestion_count": {
     "description": "歌曲近似候选数量",

@@ -15,7 +15,8 @@ from .service import DataUnavailable, atomic_write
 
 REGIONS = {"jp": "日服", "cn": "国服"}
 JP_RANK = "https://rks-n.pjsk.moe/api/public/v2"
-CN_RANK = "https://rks-n-cn.exmeaning.com/api/public/v2"
+CN_RANK = "https://rks-n.exmeaning.com/api/public/v2"
+LEGACY_CN_RANK = "https://rks-n-cn.exmeaning.com/api/public/v2"
 PREDICTION_BASE = "https://rk.exmeaning.com/public/event"
 CN_MASTER = "https://sekai-master-cdn.haruki.seiunx.com/haruki-sekai-sc-master/master"
 JP_LIVE_MASTER = "https://metadata.exmeaning.com/jp/master"
@@ -531,9 +532,15 @@ class LiveService:
             "ranking_jp_base" if region == "jp" else "ranking_cn_base",
             JP_RANK if region == "jp" else CN_RANK,
         ).rstrip("/")
+        # AstrBot persists configuration defaults, so upgrades must also migrate
+        # the retired CN-only host instead of only changing the schema default.
+        if region == "cn" and base == LEGACY_CN_RANK:
+            base = CN_RANK
         bases = [base]
         if region == "jp" and base == JP_RANK:
-            bases.append("https://rks-n.exmeaning.com/api/public/v2")
+            bases.append(CN_RANK)
+        elif region == "cn" and base == CN_RANK:
+            bases.append(JP_RANK)
         last_error = None
         for source in bases:
             try:
